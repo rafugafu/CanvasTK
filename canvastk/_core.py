@@ -647,8 +647,41 @@ def make_font(font=None, size=11, weight="normal"):
             shared = tkfont.Font(family=family, size=size, weight=weight)
         else:
             shared = tkfont.Font(font=font)
+            # tkfont.Font(font=...) creates the font with the size "font actual"
+            # gives, and some Tk versions (8.6.14) give a wrong one when the font
+            # DPI and the screen DPI differ (12 points at a font DPI of 192 come
+            # back as 24 points at a screen DPI of 96), so the asked size is put back.
+            requested_size = font_spec_size(root.tk, font)
+            if requested_size is not None:
+                shared.configure(size=requested_size)
         cache[key] = shared
     return shared
+
+
+def font_spec_size(tk_interpreter, font):
+    """The size a font spec (a named font, a description such as
+    ('Helvetica', 12, 'bold'), or an option list such as '-family Helvetica
+    -size 12') asks for: 0, Tk's default size, if it gives none, and None for
+    an X font name or a size that is not a whole number.
+    """
+    if str(font) in tk_interpreter.splitlist(tk_interpreter.call("font", "names")):
+        size = tk_interpreter.call("font", "configure", font, "-size")
+    else:
+        parts = tk_interpreter.splitlist(font)
+        if not parts:
+            return None
+        if str(parts[0]).startswith("-"):
+            if len(parts) == 1:
+                return None
+            size = dict(zip(map(str, parts[::2]), parts[1::2])).get("-size", 0)
+        elif len(parts) >= 2:
+            size = parts[1]
+        else:
+            size = 0
+    try:
+        return int(size)
+    except (TypeError, ValueError):
+        return None
 
 
 def measure_widths(parent, font, texts):
