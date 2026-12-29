@@ -195,8 +195,12 @@ class Listbox(CanvasWidget):
         """Insert items before an index ('end' appends); the selection moves along with
         the rows.
         """
-        position = min(self._index(index, allow_end=True), len(self._items))
+        position = max(0, min(self._index(index, allow_end=True), len(self._items)))
         self._items[position:position] = items
+        if self._anchor is not None and self._anchor >= position:
+            self._anchor += len(items)
+        if self._active is not None and self._active >= position:
+            self._active += len(items)
         self._selected = {
             i + len(items) if i >= position else i for i in self._selected
         }
@@ -218,6 +222,19 @@ class Listbox(CanvasWidget):
             for i in self._selected
             if not start <= i <= stop
         }
+
+        def after_delete(row):
+            """Follow the same item, or its nearest neighbor if it was deleted."""
+            if row is None or not self._items:
+                return None
+            if row > stop:
+                return row - count
+            if row >= start:
+                return min(start, len(self._items) - 1)
+            return row
+
+        self._anchor = after_delete(self._anchor)
+        self._active = after_delete(self._active)
         self._top = min(self._top, max(0, len(self._items) - 1))
         self.schedule_redraw()
 
