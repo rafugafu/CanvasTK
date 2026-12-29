@@ -252,6 +252,47 @@ def test_extended_mode_shift_click_selects_a_range_and_control_click_toggles(roo
     assert box.curselection() == (0,)
 
 
+def test_shift_click_follows_the_anchor_after_deleting_earlier_rows(listbox):
+    listbox.configure(selectmode="extended")
+    click(listbox, 3)
+    listbox.delete(0, 1)
+    click(listbox, 0, state=0x1)
+    assert listbox.selection_get() == "two\nthree"
+    assert listbox.curselection() == (0, 1)
+
+
+def test_inserting_at_the_anchor_keeps_the_active_item(listbox):
+    listbox.configure(selectmode="extended")
+    click(listbox, 1)
+    listbox.insert(1, "a", "b")
+    assert listbox.get("active") == listbox.get("anchor") == "one"
+    click(listbox, 4, state=0x1)
+    assert listbox.selection_get() == "one\ntwo"
+
+
+def test_insertion_before_the_start_moves_both_cursors_with_the_items(listbox):
+    listbox.selection_anchor(0)
+    listbox.activate(2)
+    listbox.selection_set(2)
+    listbox.insert(-1, "first")
+    assert listbox.get(0) == "first"
+    assert listbox.get("anchor") == "zero"
+    assert listbox.get("active") == listbox.selection_get() == "two"
+
+
+def test_deleting_the_active_row_uses_a_neighbor_and_clears_on_empty(listbox):
+    listbox.configure(selectmode="extended")
+    click(listbox, 2)
+    listbox.delete(1, 2)
+    assert listbox.get("active") == listbox.get("anchor") == "three"
+    listbox.delete(1, "end")
+    assert listbox.get("active") == listbox.get("anchor") == "zero"
+    listbox.delete(0, "end")
+    listbox.insert("end", "new", "items")
+    click(listbox, 1, state=0x1)
+    assert listbox.selection_get() == "items"
+
+
 def test_multiple_mode_toggles_rows(root):
     box = ctk.Listbox(root, list("abcd"), selectmode="multiple")
     box.pack()
